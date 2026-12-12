@@ -7,7 +7,7 @@ export const sortFields = [
   { field: 'title', label: 'Название тендера', initialDirection: 'asc' },
   { field: 'city', label: 'Город', initialDirection: 'asc' },
   { field: 'applicationDeadline', label: 'Срок подачи заявки', initialDirection: 'asc' },
-  { field: relevanceSort.field, label: 'Баллы релевантности', initialDirection: relevanceSort.direction },
+  { field: relevanceSort.field, label: 'Релевантность', initialDirection: relevanceSort.direction },
   { field: 'estimatedPrice', label: 'Начальная цена', initialDirection: 'asc' },
 ];
 
@@ -19,8 +19,7 @@ export function nextSort(current, field) {
   return { field, direction };
 }
 
-function decimalCents(value) {
-  // The API serializes PostgreSQL Numeric(18, 2) as a decimal string.
+export function decimalCents(value) {
   const amount = /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(String(value));
   if (!amount) return null;
   const [, sign, whole, cents = ''] = amount;

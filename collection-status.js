@@ -14,7 +14,6 @@ async function readRedis(url, read) {
     socket: { connectTimeout: 2000, reconnectStrategy: false },
     disableOfflineQueue: true,
   });
-  // Redis can emit an error while the corresponding command is being rejected.
   client.on('error', () => {});
   const timeout = setTimeout(() => {
     if (client.isOpen) client.destroy();

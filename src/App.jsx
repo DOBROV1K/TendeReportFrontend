@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpDown, ArrowUpRight, CalendarDays, CircleCheck,
-  CircleAlert, ClipboardList, Files, MapPin, RotateCw,
+  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpDown, CalendarDays, CircleCheck,
+  CircleAlert, ClipboardList, FileText, Files, MapPin, RotateCw,
 } from 'lucide-react';
 import { getAllTenders, getCities, getTender, getTenders } from './api';
 import Filters, { emptyFilters } from './Filters';
+import RelevanceHelp from './RelevanceHelp';
 import TenderDialog from './TenderDialog';
-import { getDivisions, matchesDivision } from './divisions';
+import { getTenderCatalog, matchesDivision } from './divisions';
 import { useCollection } from './useCollection';
-import { defaultSort, nextSort, orderTenders, relevanceScore, relevanceSort, sortFields } from './tenderSort';
+import { decimalCents, defaultSort, nextSort, orderTenders, relevanceScore, relevanceSort, sortFields } from './tenderSort';
 import { formatDate, formatPrice, formatRelevanceScore, numberFormat } from './format';
 
 const pageSize = 10;
@@ -69,7 +70,9 @@ function RelevanceCell({ tender, division }) {
   const score = relevanceScore(tender, division);
   return (
     <td>
-      <span className="mobile-label">Релевантность</span>
+      <span className="mobile-label">
+        <span className="relevance-label">Релевантность <RelevanceHelp /></span>
+      </span>
       <span className={score == null ? 'muted' : 'division-score'}>
         {score == null ? '—' : formatRelevanceScore(score)}
       </span>
@@ -85,8 +88,10 @@ function TenderTable({ items, onSelect, sort, division }) {
           <SortHeader field="title" sort={sort}>Тендер / Заказчик</SortHeader>
           <SortHeader field="city" sort={sort}>Город</SortHeader>
           <SortHeader field="applicationDeadline" sort={sort}>Приём заявок до</SortHeader>
-          <SortHeader field="estimatedPrice" sort={sort}>Начальная цена</SortHeader>
-          <SortHeader field={relevanceSort.field} sort={sort}>Релевантность</SortHeader>
+          <SortHeader field="estimatedPrice" sort={sort}><span className="price-heading">Начальная цена</span></SortHeader>
+          <SortHeader field={relevanceSort.field} sort={sort}>
+            <span className="relevance-label">Релевантность <RelevanceHelp /></span>
+          </SortHeader>
         </tr>
       </thead>
       <tbody>
@@ -94,8 +99,8 @@ function TenderTable({ items, onSelect, sort, division }) {
           <tr key={tender.id}>
             <td>
               <span className="tender-number">№ {tender.id}</span>
-              <button type="button" className="tender-title" onClick={() => onSelect(tender)}>
-                {tender.title}<ArrowUpRight size={17} aria-hidden="true" />
+              <button type="button" className="tender-title" aria-haspopup="dialog" onClick={() => onSelect(tender)}>
+                {tender.title}<FileText size={16} aria-hidden="true" />
               </button>
               <span className="company">{tender.company}</span>
             </td>
@@ -105,7 +110,10 @@ function TenderTable({ items, onSelect, sort, division }) {
             </td>
             <td>
               <span className="mobile-label">Приём заявок до</span>
-              <span className="cell-value"><CalendarDays size={15} />{formatDate(tender.applicationDeadline)}</span>
+              <span className="cell-value table-date">
+                <CalendarDays size={15} aria-hidden="true" />
+                <span>{formatDate(tender.applicationDeadline)}</span>
+              </span>
             </td>
             <td>
               <span className="mobile-label">Начальная цена</span>
@@ -164,15 +172,23 @@ export default function App() {
     : collection.notice;
 
   const division = filters.division;
-  const localPagination = Boolean(division || filters.minRelevance) || sort.field !== 'id' || sort.direction !== 'asc';
+  const localPagination = Boolean(division || filters.minRelevance || filters.minPrice || filters.maxPrice)
+    || sort.field !== 'id' || sort.direction !== 'asc';
   const offset = localPagination ? 0 : page * pageSize;
   const loadTenders = useCallback(async (signal) => {
-    const { division, minRelevance, ...apiFilters } = filters;
+    const { division, minRelevance, minPrice, maxPrice, ...apiFilters } = filters;
     if (localPagination) {
       const tenders = await getAllTenders(apiFilters, signal);
       const minimumScore = minRelevance ? Number(minRelevance) : null;
+      const minimumPrice = decimalCents(minPrice);
+      const maximumPrice = decimalCents(maxPrice);
       const items = tenders.filter((tender) => {
         if (division && !matchesDivision(tender, division)) return false;
+        if (minimumPrice !== null || maximumPrice !== null) {
+          const price = decimalCents(tender.estimatedPrice);
+          if (price === null || (minimumPrice !== null && price < minimumPrice)
+            || (maximumPrice !== null && price > maximumPrice)) return false;
+        }
         if (minimumScore === null) return true;
         const score = relevanceScore(tender, division);
         return score !== null && score >= minimumScore;
@@ -189,7 +205,7 @@ export default function App() {
     [selectedId],
   );
   const cities = useResource(getCities, revision);
-  const divisions = useResource(getDivisions, revision);
+  const catalog = useResource(getTenderCatalog, revision);
   const result = useResource(loadTenders, revision);
   const detail = useResource(loadTender, detailRevision);
 
@@ -249,7 +265,7 @@ export default function App() {
         <div className="workspace">
           <div className="workspace-sidebar">
             <SortControls sort={sort} onSort={changeSort} />
-            <Filters cities={cities} divisions={divisions} applied={filters} onApply={applyFilters} onRetry={reload} />
+            <Filters cities={cities} catalog={catalog} applied={filters} onApply={applyFilters} onRetry={reload} />
           </div>
           <section className="results" aria-labelledby="result-heading" aria-busy={!!result.loading}>
             <header className="results-header">

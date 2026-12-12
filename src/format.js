@@ -7,8 +7,7 @@ const dateFormat = new Intl.DateTimeFormat('ru-RU', {
 
 export const numberFormat = new Intl.NumberFormat('ru-RU');
 const priceFormat = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2 });
-const scorePlural = new Intl.PluralRules('ru-RU');
-const scoreUnits = { one: 'балл', few: 'балла', many: 'баллов', other: 'балла' };
+const relevanceFormat = new Intl.NumberFormat('ru-RU', { style: 'percent' });
 
 export function formatDate(value) {
   if (!value) return '—';
@@ -20,7 +19,7 @@ export function formatPrice(value) {
 }
 
 export function formatRelevanceScore(score) {
-  return numberFormat.format(score) + ' ' + scoreUnits[scorePlural.select(score)];
+  return relevanceFormat.format(score / 100);
 }
 
 export function platformLink(value) {

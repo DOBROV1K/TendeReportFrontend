@@ -56,9 +56,9 @@ export default function TenderDialog({ selected, detail, onClose, onRetry }) {
             </section>
           )}
           {tender.divisions?.length > 0 && (
-            <section aria-labelledby="tender-relevance">
+            <section className="dialog-relevance" aria-labelledby="tender-relevance">
               <h3 id="tender-relevance">Релевантность по подразделениям</h3>
-              <p className="relevance-note">Чем выше балл, тем лучше тендер подходит подразделению.</p>
+              <p className="relevance-note">Шкала от 0 до 100%. Чем выше процент, тем лучше тендер подходит подразделению.</p>
               <ul className="division-list">
                 {tender.divisions.map((division) => (
                   <li key={division.divisionId}>

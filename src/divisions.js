@@ -1,9 +1,8 @@
 import { getAllTenders } from './api';
+import { decimalCents } from './tenderSort';
 
 const compareNames = (a, b) => a.localeCompare(b, 'ru');
 
-// The API exposes divisions through tenders. Keep the project's directory
-// available even when a division has no matches in the current inventory.
 export const profileDivisions = [
   'Школа естественных наук',
   'Передовая инженерная школа',
@@ -23,13 +22,19 @@ export function matchesDivision(tender, name) {
   return tender.divisions?.some((division) => division.divisionName === name);
 }
 
-export async function getDivisions(signal) {
+export async function getTenderCatalog(signal) {
   const tenders = await getAllTenders({}, signal);
   const names = new Set(profileDivisions);
+  const prices = new Map();
   for (const tender of tenders) {
     for (const division of tender.divisions ?? []) {
       if (division.divisionName) names.add(division.divisionName);
     }
+    const cents = decimalCents(tender.estimatedPrice);
+    if (cents !== null) prices.set(cents, String(tender.estimatedPrice));
   }
-  return [...names].sort(compareNames);
+  return {
+    divisions: [...names].sort(compareNames),
+    prices: [...prices.keys()].sort((a, b) => Number(a - b)).map((cents) => prices.get(cents)),
+  };
 }
